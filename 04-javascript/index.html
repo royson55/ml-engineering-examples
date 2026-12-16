@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Shop products</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; color: #1f2937; }
+    .toolbar { display: flex; gap: 12px; align-items: center; margin: 20px 0; }
+    select, input, button { font: inherit; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+    button { background: #111827; color: white; border: none; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+    .card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
+    .category { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+    .name { font-weight: 600; margin: 6px 0; }
+    .price { font-size: 18px; }
+    .message { margin: 12px 0; min-height: 20px; }
+    .error { color: #b91c1c; }
+    .success { color: #047857; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h1>Shop products</h1>
+  <p>Loaded live from the Flask API.</p>
+
+  <div class="toolbar">
+    <label for="category">Category</label>
+    <select id="category">
+      <option value="">All</option>
+      <option>Tops</option>
+      <option>Dresses</option>
+      <option>Shoes</option>
+      <option>Outerwear</option>
+      <option>Accessories</option>
+    </select>
+  </div>
+
+  <div id="message" class="message"></div>
+  <div id="grid" class="grid"></div>
+
+  <h2>Add a product</h2>
+  <form id="add-form">
+    <input id="name" placeholder="Name" required>
+    <input id="new-category" placeholder="Category" required>
+    <input id="price" type="number" min="1" placeholder="Price" required>
+    <button type="submit">Add</button>
+  </form>
+
+  <script>
+    const API = "http://127.0.0.1:5000";
+
+    // Grab the parts of the page we'll update
+    const grid = document.getElementById("grid");
+    const message = document.getElementById("message");
+    const categorySelect = document.getElementById("category");
+    const form = document.getElementById("add-form");
+
+    const formatPrice = (value) => "₹" + value.toLocaleString("en-IN");
+
+    function showMessage(text, type = "") {
+      message.textContent = text;
+      message.className = "message " + type;
+    }
+
+    // 1. Load products from the API (optionally one category)
+    async function loadProducts() {
+      const category = categorySelect.value;
+      const url = category
+        ? `${API}/products?category=${encodeURIComponent(category)}`
+        : `${API}/products`;
+
+      showMessage("Loading...");
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`API answered ${response.status}`);
+        const products = await response.json();
+        renderProducts(products);
+        showMessage(`${products.length} product(s)`);
+      } catch (err) {
+        grid.innerHTML = "";
+        showMessage("Could not load products. Is the Flask API running? " + err.message, "error");
+      }
+    }
+
+    // 2. Turn the JSON into cards on the page
+    function renderProducts(products) {
+      grid.innerHTML = "";
+      for (const p of products) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = '<div class="category"></div><div class="name"></div><div class="price"></div>';
+        card.querySelector(".category").textContent = p.category;
+        card.querySelector(".name").textContent = p.name;
+        card.querySelector(".price").textContent = formatPrice(p.price);
+        grid.appendChild(card);
+      }
+    }
+
+    // 3. Send the form to the API with POST
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault(); // stop the page from reloading
+
+      const body = {
+        name: document.getElementById("name").value,
+        category: document.getElementById("new-category").value,
+        price: Number(document.getElementById("price").value),
+      };
+
+      try {
+        const response = await fetch(`${API}/products`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `API answered ${response.status}`);
+
+        form.reset();
+        await loadProducts();
+        showMessage(`Added "${data.name}" (id ${data.product_id})`, "success");
+      } catch (err) {
+        showMessage("Could not add the product: " + err.message, "error");
+      }
+    });
+
+    // 4. Reload when the category changes, and load once at the start
+    categorySelect.addEventListener("change", loadProducts);
+    loadProducts();
+  </script>
+</body>
+</html>

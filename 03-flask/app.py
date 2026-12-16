@@ -5,12 +5,14 @@ import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
+from flask_cors import CORS
 
 # Load DATABASE_URL from the .env file in the main folder
 load_dotenv(Path(__file__).parent.parent / ".env")
 DATABASE_URL = os.environ["DATABASE_URL"]
 
 app = Flask(__name__)
+CORS(app)  # allow the web page on another port to call this API
 
 
 def run_query(sql, params=None):
@@ -29,7 +31,6 @@ def home():
     })
 
 
-# GET /products  or  GET /products?category=Tops
 @app.get("/products")
 def list_products():
     category = request.args.get("category")
@@ -47,7 +48,6 @@ def list_products():
     return jsonify(rows)
 
 
-# GET /products/3
 @app.get("/products/<int:product_id>")
 def get_product(product_id):
     rows = run_query(
@@ -60,7 +60,6 @@ def get_product(product_id):
     return jsonify(rows[0])
 
 
-# POST /products  with JSON: {"name": "...", "category": "...", "price": 1299}
 @app.post("/products")
 def create_product():
     data = request.get_json(silent=True) or {}
@@ -82,7 +81,6 @@ def create_product():
     return jsonify(rows[0]), 201
 
 
-# GET /stats/revenue-by-category  (your SQL Query 5, served as an API)
 @app.get("/stats/revenue-by-category")
 def revenue_by_category():
     rows = run_query(
